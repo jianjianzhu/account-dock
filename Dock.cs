@@ -82,6 +82,7 @@ partial class Lite:Form {
    f.AcceptButton=B(f,fresh?"保存并打开 Google":"保存",305,285,155,40,true,()=>{
     string mail=boxes[0].Text.Trim();
     if((fresh||mail!="")&&!System.Text.RegularExpressions.Regex.IsMatch(mail,@"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$"))throw new Exception("请填写完整的 Google 邮箱地址。");
+    if(a.Elements("site").Any()&&!String.Equals(mail,V(a,"email"),StringComparison.OrdinalIgnoreCase))throw new Exception("修改邮箱之前请先移除旧邮箱的网站记录，或另建账号。");
     for(int i=0;i<4;i++)a.SetAttributeValue(keys[i],boxes[i].Text.Trim());
     if(V(a,"name")=="")a.SetAttributeValue("name",mail.Split('@')[0]);
     if(V(a,"name")=="")throw new Exception("请填写显示名称。");
@@ -103,7 +104,8 @@ partial class Lite:Form {
    tabs[i].BackColor=i==mode?blue:ink;
    tabs[i].Text="    "+names[i]+"    "+all.Count(a=>Flag(a,"hidden")==(i==2)&&(i!=1||Flag(a,"fav")));
   }
-  var rows=all.Where(a=>Flag(a,"hidden")==(mode==2)&&(mode!=1||Flag(a,"fav"))&&(groups.SelectedIndex==0||V(a,"group")==groups.Text)&&a.Attributes().Where(t=>t.Name!="id"&&t.Name!="hidden"&&t.Name!="fav").Any(t=>t.Value.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0)).OrderByDescending(a=>Flag(a,"fav")).ThenBy(a=>V(a,"name")).ToArray();
+  var rows=all.Where(a=>Flag(a,"hidden")==(mode==2)&&(mode!=1||Flag(a,"fav"))&&(groups.SelectedIndex==0||V(a,"group")==groups.Text)&&(Summary(a).IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0||a.Attributes().Where(t=>t.Name!="id"&&t.Name!="hidden"&&t.Name!="fav").Any(t=>t.Value.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0))).OrderByDescending(a=>Flag(a,"fav")).ThenBy(a=>V(a,"name")).ToArray();
+  visibleAccounts=rows;
   title.Text=names[mode]+"   /   "+rows.Length;
   stats.Text=all.Count(a=>!Flag(a,"hidden"))+" 个在用配置";
   area.SuspendLayout();area.AutoScrollPosition=Point.Empty;
@@ -121,7 +123,10 @@ partial class Lite:Form {
    badge.BackColor=Color.FromArgb(228,238,255);badge.TextAlign=ContentAlignment.MiddleCenter;
    Txt(p,name,66,8,compact?255:236,28,11,ink,true);
    Txt(p,mail==""?"旧版配置 · 可编辑邮箱标签":mail,66,36,compact?262:296,26,9,muted);
-   Txt(p,(group==""?"未分组":group)+"    ·    "+(V(a,"note")==""?"暂无备注":V(a,"note")),compact?330:16,compact?12:73,compact?188:345,27,9,muted);
+   Txt(p,(group==""?"未分组":group)+"    ·    "+(V(a,"note")==""?"暂无备注":V(a,"note")),compact?330:16,compact?8:62,compact?188:345,27,9,muted);
+   string summary=Summary(a);
+   var link=B(p,summary==""?"＋ 关联网站":"网站 "+a.Elements("site").Count()+" · "+summary,compact?425:16,compact?42:89,compact?99:345,30,false,()=>Sites(a));
+   link.AutoEllipsis=true;link.TextAlign=ContentAlignment.MiddleLeft;
    bool hidden=Flag(a,"hidden");
    if(!hidden)B(p,Flag(a,"fav")?"★":"☆",w-50,compact?3:12,36,32,false,()=>Toggle(a,"fav")).ForeColor=Flag(a,"fav")?Color.DarkOrange:muted;
    int x=compact?532:16,y=compact?39:123;
@@ -151,6 +156,7 @@ partial class Lite:Form {
   Txt(side,"账号中心",20,24,155,42,16,Color.White,true);
   Put(side,stats,23,74,150,30);stats.ForeColor=Color.LightSteelBlue;
   for(int i=0;i<3;i++){int n=i;var t=B(side,"",12,139+i*54,156,46,true,()=>{mode=n;busy=true;search.Clear();groups.SelectedIndex=0;busy=false;Render();});tabs[i]=t;t.TextAlign=ContentAlignment.MiddleLeft;}
+  B(side,"导出关联 CSV",12,344,156,40,false,()=>ExportSites(visibleAccounts));
   B(side,"扩展安装说明",12,405,156,40,false,()=>Process.Start("notepad.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"说明.txt")+"\""));
   B(side,"打开扩展目录",12,458,156,40,false,()=>Process.Start("explorer.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Extension")+"\""));
   Txt(side,"本机加密存储",23,529,150,28,10,Color.White,true);
@@ -161,7 +167,7 @@ partial class Lite:Form {
   Txt(this,"搜索",209,86,50,30,10,muted);Put(this,search,260,88,384,30);
   Put(this,groups,659,87,228,31);B(this,"重置",900,85,80,32,false,()=>{search.Clear();groups.SelectedIndex=0;});
   Put(this,area,208,139,805,408);
-  Txt(this,"每个账号使用独立 Chrome 目录。名称与邮箱为本地标签，登录状态请在 Google 页面确认。",208,563,785,38,10,muted);
+  Txt(this,"可搜索网站反查账号。✓ 表示手动确认，疑似表示邮件线索。导出范围为当前列表，CSV 为明文。",208,563,785,38,10,muted);
   search.TextChanged+=delegate{Render();};groups.SelectedIndexChanged+=delegate{Render();};RefreshGroups();
  }
  static string legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GmailDesk","accounts.dat");
@@ -169,7 +175,7 @@ partial class Lite:Form {
   bool test=args.Contains("--test");
   try{
    Application.EnableVisualStyles();
-   if(test){
+   if(test){SiteTest();
     root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
     legacy=Path.Combine(root,"none");using(var l=new Lite()){
      var id=Guid.NewGuid();

@@ -11,12 +11,13 @@ async function call(msg){
 function render(){
  list.replaceChildren();
  const q=$('#query').value.trim().toLowerCase();
- for(const a of accounts.filter(a=>[a.name,a.email,a.group].join(' ').toLowerCase().includes(q))){
+ for(const a of accounts.filter(a=>[a.name,a.email,a.group,a.sites].join(' ').toLowerCase().includes(q))){
   const row=document.createElement('button');
   const add=(p,t,v)=>{let n=document.createElement(t);n.textContent=v;p.append(n);return n};
   add(row,'i',Array.from(a.name||'G')[0].toUpperCase());
   const info=add(row,'span','');add(info,'b',(a.fav?'★ ':'')+a.name);
   add(info,'small',[a.email,a.group].filter(Boolean).join(' · ')||'本地配置');
+  if(a.sites){const line=add(info,'small',a.sites);line.title=a.sites;line.style.color='#245ac7';}
   add(row,'em','打开 ↗');
   row.onclick=()=>call({op:'open',id:a.id,service:$('#service').selectedIndex});
   list.append(row);

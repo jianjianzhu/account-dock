@@ -24,7 +24,7 @@ partial class Lite {
    return new{ok=true};
   }
   var rows=(File.Exists(file)?Read():new XElement("accounts")).Elements("account").Where(a=>!Flag(a,"hidden")).ToArray();
-  if(req.op=="list")return new{ok=true,items=rows.OrderByDescending(a=>Flag(a,"fav")).ThenBy(a=>V(a,"name")).Select(a=>new{id=V(a,"id"),name=V(a,"name"),email=V(a,"email"),group=V(a,"group"),fav=Flag(a,"fav")}).ToArray()};
+  if(req.op=="list")return new{ok=true,items=rows.OrderByDescending(a=>Flag(a,"fav")).ThenBy(a=>V(a,"name")).Select(a=>new{id=V(a,"id"),name=V(a,"name"),email=V(a,"email"),group=V(a,"group"),fav=Flag(a,"fav"),sites=Summary(a)}).ToArray()};
   if(req.op!="open"||req.service<0||req.service>=urls.Length)return new{ok=false};
   var row=rows.SingleOrDefault(a=>V(a,"id")==req.id);
   if(row==null)return new{ok=false};

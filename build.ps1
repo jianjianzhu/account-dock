@@ -6,7 +6,7 @@ $out = Join-Path $PSScriptRoot 'build'
 New-Item -ItemType Directory -Force $out | Out-Null
 foreach ($target in 'AccountDock','Bridge') {
     $options = if ($target -eq 'AccountDock') { '/target:winexe','/main:Lite' } else { '/target:exe','/main:Bridge' }
-    & $csc /nologo /platform:x64 /codepage:65001 /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Xml.Linq.dll @options "/out:$out\$target.exe" Dock.cs Bridge.cs
+    & $csc /nologo /platform:x64 /codepage:65001 /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Xml.Linq.dll @options "/out:$out\$target.exe" Dock.cs Bridge.cs Sites.cs
     if ($LASTEXITCODE) { throw "Build failed: $target" }
 }
 $test = Start-Process "$out\AccountDock.exe" -ArgumentList '--test' -WindowStyle Hidden -Wait -PassThru
