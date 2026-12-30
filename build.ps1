@@ -32,7 +32,7 @@ if ($Package) {
     Copy-Item "$PSScriptRoot\docs\dashboard.png" "$base\docs"
     $license = Join-Path ((dotnet nuget locals global-packages --list) -replace '^.*?:\s+','') 'otp.net\1.4.1\LICENSE.txt'
     Copy-Item $license "$base\Otp.NET-LICENSE.txt"
-    $zip = "$PSScriptRoot\build\AccountDock-2.1.0-win-x64.zip"
+    $zip = "$PSScriptRoot\build\AccountDock-2.1.1-win-x64.zip"
     Compress-Archive -Path "$base\*" -DestinationPath $zip -Force
     Get-FileHash $zip
 }

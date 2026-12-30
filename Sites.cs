@@ -114,16 +114,36 @@ partial class Lite {
   }
  }
  XElement[] visibleAccounts=new XElement[0];
+ static string SiteAddress(string label){
+  string site=Canon(label);
+  switch(site){
+   case "GitHub":return "https://github.com/login";
+   case "Google Play":return urls[1];
+   case "Gemini":return urls[2];
+   case "Google Drive":return urls[3];
+   case "Google Cloud":return urls[5];
+   case "ChatGPT":return "https://chatgpt.com/";
+   case "Claude":return "https://claude.ai/";
+   case "Facebook":return "https://www.facebook.com/";
+   case "Steam":return "https://store.steampowered.com/";
+  }
+  foreach(var pair in domains)if(pair.Value==site)return "https://"+pair.Key+"/";
+  throw new ArgumentException("请从下拉列表中选择支持的网站。自定义名称只能作为本机记录。");
+ }
+ static void OpenSite(XElement account,string label){
+  var cmd=Browser((Guid)account.Attribute("id"),0);
+  cmd.Arguments=cmd.Arguments.Replace(urls[0],SiteAddress(label));Process.Start(cmd);
+ }
  void Sites(XElement original){
   var a=new XElement(original);
   using(var f=new Form{Text="关联网站 · "+V(a,"name"),Font=Font,ClientSize=new Size(754,570),BackColor=Color.White,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
    var cancel=new System.Threading.CancellationTokenSource();
    f.FormClosed+=delegate{cancel.Cancel();};
-   Txt(f,V(a,"email")+"   ·   关联记录和注册邮件不代表账号仍有效",22,12,710,35,10,ink,true);
+   Txt(f,V(a,"email")+"   ·   打开网站后请在官网完成登录。保存关联仅记录到本机。",22,12,710,35,10,ink,true);
    Action<string> browse=url=>{
     var cmd=Browser((Guid)a.Attribute("id"),0);cmd.Arguments=cmd.Arguments.Replace(urls[0],url);Process.Start(cmd);
    };
-   B(f,"Google 关联页",22,57,154,38,false,()=>browse("https://myaccount.google.com/connections"));
+   B(f,"查看 Google 授权",22,57,154,38,false,()=>browse("https://myaccount.google.com/connections"));
    B(f,"Gmail 导出页",186,57,145,38,false,()=>browse("https://takeout.google.com/"));
    var input=new TextBox{Multiline=true,ScrollBars=ScrollBars.Vertical,MaxLength=50000};
    Put(f,input,22,144,464,55);
@@ -134,7 +154,7 @@ partial class Lite {
    Action redraw=()=>{
     grid.Items.Clear();
     foreach(var s in a.Elements("site").OrderBy(x=>V(x,"name")))grid.Items.Add(new ListViewItem(new[]{V(s,"name"),Evidence(s)}){Tag=s});
-    hint.Text=grid.Items.Count+" 个网站 · 选中记录可确认或移除，点击保存才会写入本机。";
+    hint.Text=grid.Items.Count+" 个网站 · 双击已知网站可直接打开。登录后点「手动添加」和「保存关联」记录到本机。";
    };
    B(f,"识别关联名称",498,144,234,55,false,()=>{
     var copy=new XElement(a);
@@ -144,8 +164,11 @@ partial class Lite {
     hint.Text="识别到 "+matches.Length+" 个应用。请核对结果，Google 关联不一定代表已注册。";
    });
    var name=new ComboBox{AutoCompleteMode=AutoCompleteMode.SuggestAppend,AutoCompleteSource=AutoCompleteSource.ListItems};
-   name.Items.AddRange(Catalog());Put(f,name,22,222,255,32);
-   B(f,"手动添加",289,216,128,38,false,()=>{Mark(a,name.Text,"manual");redraw();name.Text="";});
+   name.Items.AddRange(Catalog());Put(f,name,22,222,170,32);name.Text="GitHub";
+   B(f,"打开网站",199,216,115,38,true,()=>OpenSite(a,name.Text));
+   grid.SelectedIndexChanged+=delegate{if(grid.SelectedItems.Count==1)name.Text=grid.SelectedItems[0].Text;};
+   grid.DoubleClick+=delegate{if(grid.SelectedItems.Count==1)try{OpenSite(a,grid.SelectedItems[0].Text);}catch(Exception ex){MessageBox.Show(f,ex.Message);}};
+   B(f,"手动添加",322,216,102,38,false,()=>{Mark(a,name.Text,"manual");redraw();name.Text="";});
    B(f,"确认选中",432,216,137,38,false,()=>{foreach(ListViewItem i in grid.SelectedItems)((XElement)i.Tag).SetAttributeValue("manual",true);redraw();});
    B(f,"移除选中",580,216,152,38,false,()=>{foreach(ListViewItem i in grid.SelectedItems)((XElement)i.Tag).Remove();redraw();});
    var save=B(f,"保存关联",568,508,164,40,true,()=>{Commit(a);f.Close();RefreshGroups();});
@@ -171,6 +194,9 @@ partial class Lite {
   }
  }
  static void SiteTest(){
+  if(SiteAddress("github.com")!="https://github.com/login"||SiteAddress("github")!="https://github.com/login")throw new Exception();
+  foreach(var item in Catalog())if(!Uri.TryCreate(SiteAddress(item),UriKind.Absolute,out var uri)||uri.Scheme!="https")throw new Exception();
+  try{SiteAddress("github.com.example.invalid");throw new Exception();}catch(ArgumentException){}
   if(Recognize("Google 账号\r\nGitHub\nGitHub\nOpenAI\n个人信息\nfoo@example.org").Length!=2)throw new Exception();
   var a=new XElement("account");Mark(a,"github","google");Mark(a,"GitHub","mail");Mark(a,"GitHub","manual");
   if(a.Elements().Count()!=1||!Summary(a).Contains("✓"))throw new Exception();

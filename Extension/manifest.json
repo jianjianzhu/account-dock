@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Account Dock · Google 账号中心",
-  "version": "2.1.0",
-  "description": "在独立 浏览器窗口打开指定 Google 账号。仅与本机账号中心通信。",
+  "version": "2.1.1",
+  "description": "在独立浏览器窗口打开指定 Google 账号。仅与本机账号中心通信。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyPUz0x3x0sXBIXyN85gJzelECQHhAsndVmayNtBDUETj/KTu9Boq3yWAN84E59BI2qFNv25/GZCuady8IWKL5UmIHpR4lZh2gqreZhf4t0O9OqvN68QlryPN/PZg+hGEqHyPg4CadYKpgc8rYnMy8OuGSzFW1ZKttO3xKTzlpGFX73oX1SUFl7ANaUXKh4G7wNNEPaw4xEoXtccuP83oRHdMt/0rQBxU22CUxAvvIdKhRzX3fcVLiffwX8X41cWXIgE4NpEh3K74jx8xkpBJmOK0wLf30uRnCAuY0iE6loxYvp3H9x8k5rDrRxJ9J1FXMl75ro4u96zdQHkqDg1ODQIDAQAB",
   "permissions": [
     "nativeMessaging"

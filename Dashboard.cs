@@ -24,6 +24,7 @@ partial class Lite {
  static int Score(XElement a){return V(a,"checks").Count(x=>x=='1');}
  static string Plans(XElement a){return string.Join("  /  ",a.Elements("plan").OrderBy(Due).Select(PlanText));}
  static DateTime Nearest(XElement a){return a.Elements("plan").Select(Due).DefaultIfEmpty(DateTime.MaxValue).Min();}
+ readonly Tile searchBox=new Tile();
  static ComboBox Choice(){return new ComboBox{FlatStyle=FlatStyle.Flat,DropDownStyle=ComboBoxStyle.DropDownList};}
  ComboBox tags=Choice(),order=Choice(),state=Choice();
  Label[] metrics=new Label[4];
@@ -32,11 +33,11 @@ partial class Lite {
  Panel sidebar;
  Button theme;
  string prefs{get{return Path.Combine(root,"theme.txt");}}
- Color canvas{get{return dark?Color.FromArgb(18,25,40):Color.FromArgb(242,246,252);}}
- Color paper{get{return dark?Color.FromArgb(33,45,65):Color.White;}}
+ Color canvas{get{return dark?Color.FromArgb(31,30,28):Color.FromArgb(250,249,245);}}
+ Color paper{get{return dark?Color.FromArgb(46,45,42):Color.White;}}
  Color mainText{get{return dark?Color.WhiteSmoke:ink;}}
- Color second{get{return dark?Color.LightSteelBlue:muted;}}
- Color tint{get{return dark?Color.FromArgb(48,65,94):Color.FromArgb(235,242,254);}}
+ Color second{get{return dark?Hex("C0BDB4"):muted;}}
+ Color tint{get{return dark?Hex("403F3A"):Hex("F2F1EC");}}
  void Style(Control parent){
   foreach(Control c in parent.Controls){
    if(c==sidebar)continue;
@@ -49,10 +50,14 @@ partial class Lite {
  }
  void ApplyTheme(){
   BackColor=canvas;Style(this);area.BackColor=canvas;
-  groups.FlatStyle=FlatStyle.Flat;
-  foreach(var c in sidebar.Controls.OfType<Button>().Where(x=>!tabs.Contains(x))){c.BackColor=tint;c.ForeColor=mainText;}
+  sidebar.BackColor=rail;
+  foreach(var label in sidebar.Controls.OfType<Label>())label.ForeColor=label.Top<50?mainText:second;
+  foreach(var box in new[]{groups,tags,state,order})box.FlatStyle=FlatStyle.Flat;
+  searchBox.Edge=stroke;searchBox.BackColor=paper;
+  search.PlaceholderText="账号、网站或订阅";
+  foreach(var c in sidebar.Controls.OfType<Button>().Where(x=>!tabs.Contains(x))){c.BackColor=rail;c.ForeColor=mainText;c.TextAlign=ContentAlignment.MiddleLeft;}
   theme.Text=dark?"切换浅色":"切换深色";
-  foreach(var m in metrics){m.BackColor=paper;m.ForeColor=mainText;}
+  foreach(var m in metrics){m.BackColor=paper;m.ForeColor=mainText;((Metric)m).Edge=stroke;}
   notice.ForeColor=second;
  }
  void ResetFilters(){
@@ -66,25 +71,33 @@ partial class Lite {
   metrics[2].Text="需关注    "+active.Count(a=>Array.IndexOf(States,StateOf(a))>=2);
   metrics[3].Text="7 天内到期    "+alerts.Length;
   metrics[3].ForeColor=alerts.Length>0?(dark?Color.Gold:Color.FromArgb(162,73,0)):mainText;
-  notice.Text=alerts.Length==0?"状态及安全清单由你标记。点击邮箱复制，点击「详情」管理标签、订阅和安全。":"到期提醒   "+string.Join("   /   ",alerts);
+  notice.Text=alerts.Length==0?"状态及安全清单由你标记。点击邮箱复制，点击「···」编辑或归档。":"到期提醒   "+string.Join("   /   ",alerts);
   notice.AccessibleDescription=string.Join(Environment.NewLine,alerts);
  }
  void Tools(Panel side){
   sidebar=side;dark=File.Exists(prefs)&&File.ReadAllText(prefs)=="dark";
   for(int i=0;i<4;i++){
    int n=i;
-   metrics[i]=Txt(this,"",208+i*196,76,185,50,11,ink,true);
+   metrics[i]=new Metric{Dot=Hex(new[]{"827DBD","629987","D97757","C39A42"}[i])};Put(this,metrics[i],208+i*196,76,185,52);
    metrics[i].TextAlign=ContentAlignment.MiddleCenter;
    metrics[i].Cursor=Cursors.Hand;
    metrics[i].Click+=delegate{mode=0;ResetFilters();state.SelectedIndex=new[]{0,2,6,7}[n];};
   }
   search.AccessibleName="搜索账号、网站或订阅";
-  Txt(this,"搜索",208,139,44,33,10,ink);
-  Put(this,search,251,143,158,31);
-  Put(this,groups,419,143,122,31);
-  Put(this,tags,551,143,121,31);
-  Put(this,state,682,143,127,31);
-  Put(this,order,819,143,110,31);
+  Put(this,searchBox,208,139,200,34);search.BorderStyle=BorderStyle.None;Txt(searchBox,"搜索",9,4,40,26,9,muted);Put(searchBox,search,51,7,138,22);
+  foreach(var box in new[]{groups,tags,state,order}){
+   box.DrawMode=DrawMode.OwnerDrawFixed;box.ItemHeight=24;
+   box.DrawItem+=(sender,e)=>{
+    bool selected=(e.State&DrawItemState.Selected)!=0;
+    using var brush=new SolidBrush(selected?highlight:paper);e.Graphics.FillRectangle(brush,e.Bounds);
+    var rect=e.Bounds;rect.X+=4;rect.Width-=5;
+    TextRenderer.DrawText(e.Graphics,e.Index<0?box.Text:box.Items[e.Index].ToString(),Font,rect,selected?accentText:mainText,TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+   };
+  }
+  Put(this,groups,419,141,122,31);
+  Put(this,tags,551,141,121,31);
+  Put(this,state,682,141,127,31);
+  Put(this,order,819,141,110,31);
   state.Items.Add("全部状态");state.Items.AddRange(States);state.Items.AddRange(new[]{"需关注","7 天内到期","已过期"});
   order.Items.AddRange(new[]{"收藏优先","按名称","到期优先","安全待办"});
   state.SelectedIndex=order.SelectedIndex=0;
@@ -92,7 +105,7 @@ partial class Lite {
   tags.SelectedIndexChanged+=delegate{Render();};state.SelectedIndexChanged+=delegate{Render();};order.SelectedIndexChanged+=delegate{Render();};
   B(side,"加密备份",12,304,156,38,false,()=>Transfer("--backup"));
   B(side,"恢复备份",12,349,156,38,false,()=>Transfer("--restore"));
-  theme=B(side,"切换深色",12,484,156,38,false,()=>{
+  theme=B(side,"切换深色",12,588,156,36,false,()=>{
    dark=!dark;Directory.CreateDirectory(root);File.WriteAllText(prefs,dark?"dark":"light");ApplyTheme();Render();
   });
   Put(this,notice,208,623,785,34);notice.AutoEllipsis=true;notice.TextAlign=ContentAlignment.MiddleLeft;

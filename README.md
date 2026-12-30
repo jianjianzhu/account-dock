@@ -1,8 +1,8 @@
-# Account Dock 2.1 · Google 账号中心
+# Account Dock 2.1.1 · Google 账号中心
 
 Windows x64 桌面工具，按账号隔离浏览器配置，集中管理网站关联、订阅、2FA 和辅助邮箱。
 
-[下载 Windows x64 预编译包](https://github.com/jianjianzhu/account-dock/releases/latest/download/AccountDock-2.1.0-win-x64.zip) · [版本说明](https://github.com/jianjianzhu/account-dock/releases) · [MIT 许可证](LICENSE)
+[下载 Windows x64 预编译包](https://github.com/jianjianzhu/account-dock/releases/latest/download/AccountDock-2.1.1-win-x64.zip) · [版本说明](https://github.com/jianjianzhu/account-dock/releases) · [MIT 许可证](LICENSE)
 
 ![使用模拟账号的主窗口](docs/dashboard.png)
 
@@ -16,6 +16,9 @@ Windows x64 桌面工具，按账号隔离浏览器配置，集中管理网站�
 - 浏览器扩展可选。脚本为当前用户注册本机通信主机。打开 `chrome://extensions/`、`edge://extensions/` 或 `brave://extensions/`，开启开发者模式，加载 `%LOCALAPPDATA%\Programs\AccountDock\Extension`。扩展打开账号时也遵循桌面端的浏览器设置。
 
 ## 快速使用
+
+- 默认使用列表视图。右上角可切换卡片视图，侧栏可切换深浅色。编辑、复制邮箱和归档都在账号旁的「···」菜单中。
+- 如果 Chrome 工具栏仍显示灰色的 A，请打开 `chrome://extensions/`，在 Account Dock 卡片上点「重新加载」，核对版本号。
 
 - 点击账号卡片的「详情」设置状态、逗号分隔的标签、订阅和六项安全清单。默认未标记，安全进度由本人核对，不表示 Google 官方风险评分。
 - 点击顶部统计项筛选账号。订阅按本机日历计算，首页显示今天至 7 天后的订阅数量（包含自动续费）；打开程序或扩展即可查看，退出后不推送。过期订阅在状态筛选里查找。
@@ -44,9 +47,11 @@ Windows x64 桌面工具，按账号隔离浏览器配置，集中管理网站�
 
 ## 关联网站
 
-点击账号卡片的「关联网站」，选择以下任意方式。核对结果后点「保存关联」。
+点击账号旁的「···」→「打开 GitHub」，即可用该账号的独立浏览器配置访问 GitHub 登录页。其他内置网站可在「关联网站」中选择后点「打开网站」，或双击已有记录。登录和授权需要在网站上完成。自定义名称只用于本机记录。
 
-1. 点击「Google 关联页」，核对右上角邮箱。复制页面的应用列表，粘贴到窗口，点「识别关联名称」。仅识别独占一行的已知名称。该页展示第三方连接，无法覆盖全部注册网站。
+要保存关联记录，请用以下任意方式添加，核对后点「保存关联」。
+
+1. 点击「查看 Google 授权」，核对右上角邮箱。复制页面的应用列表，粘贴到窗口，点「识别关联名称」。仅识别独占一行的已知名称。该页展示第三方连接，无法覆盖全部注册网站。
 2. 在「Gmail 导出页」仅选择邮件，下载并解压 Google Takeout 归档。点击「分析邮件文件」，选择 MBOX 或 EML。程序遍历本地文件，只根据收件地址、发件域名和中英文注册类主题匹配。MBOX 正文行只用于定位下一封邮件，不保存原文。也可用「搜索注册邮件」在 Gmail 内手动核对。
 3. 输入自定义网站名或从下拉框选择，点「手动添加」。可多选已有行确认或移除。YouTube 属于 Google 服务，使用 Google 账号不代表已创建 YouTube 频道。
 
