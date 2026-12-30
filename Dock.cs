@@ -22,13 +22,6 @@ partial class Lite:Form {
   File.WriteAllBytes(tmp,ProtectedData.Protect(Encoding.UTF8.GetBytes(x.ToString()),null,DataProtectionScope.CurrentUser));
   if(File.Exists(file))File.Replace(tmp,file,file+".bak");else File.Move(tmp,file);
  }
- static ProcessStartInfo Browser(Guid id,int i){
-  var exe=new[]{Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.LocalApplicationData}
-   .Select(p=>Path.Combine(Environment.GetFolderPath(p),"Google","Chrome","Application","chrome.exe")).FirstOrDefault(File.Exists);
-  if(exe==null)throw new Exception("未找到 Chrome");
-  string dir=Path.Combine(profiles,id.ToString("N"));
-  return new ProcessStartInfo(exe,"--user-data-dir=\""+dir+"\" --no-first-run --no-default-browser-check --new-window "+urls[i]){UseShellExecute=false};
- }
  static void Put(Control f,Control c,int x,int y,int w,int h){
   c.SetBounds(x,y,w,h);f.Controls.Add(c);
  }
@@ -82,7 +75,7 @@ partial class Lite:Form {
     boxes[i]=new TextBox{Text=V(a,keys[i]),MaxLength=i==0?254:i==3?180:40};
     Put(f,boxes[i],110,23+i*47,350,30);
    }
-   Txt(f,fresh?"地址仅作本地标签。请在打开的 Google 页面登录同一邮箱。":"修改标签不会切换 Chrome 中已登录的账号。",22,210,440,55,10,muted);
+   Txt(f,fresh?"地址仅作本地标签。请在打开的 Google 页面登录同一邮箱。":"修改标签不会切换 浏览器 中已登录的账号。",22,210,440,55,10,muted);
    f.CancelButton=B(f,"取消",200,285,95,40,false,()=>f.Close());
    f.AcceptButton=B(f,fresh?"保存并打开 Google":"保存",305,285,155,40,true,()=>{
     string mail=boxes[0].Text.Trim();
@@ -125,7 +118,7 @@ partial class Lite:Form {
   while(area.Controls.Count>0)area.Controls[0].Dispose();
   if(rows.Length==0){
    Txt(area,all.Length==0?"添加第一个 Google 账号":"这里没有符合条件的邮箱",20,70,620,50,17,ink,true);
-   Txt(area,all.Length==0?"点击右上角添加账号，然后在 Chrome 中完成 Google 登录。":"可以切换分类、清空搜索或更换分组。",20,122,650,34,10,muted);
+   Txt(area,all.Length==0?"点击右上角添加账号，然后在 浏览器 中完成 Google 登录。":"可以切换分类、清空搜索或更换分组。",20,122,650,34,10,muted);
   }
   int k=0;
   foreach(var a in rows){
@@ -182,19 +175,19 @@ partial class Lite:Form {
    data=new XElement("accounts",data.Elements("account").Select(a=>new XElement("account",a.Attributes().Where(t=>new[]{"id","email","name","note","group","hidden","fav"}.Contains(t.Name.LocalName)))));
    Save(data);
   }
-  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); Text="Account Dock 2.0 · Google 账号中心";Font=new Font("Microsoft YaHei UI",10);
+  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); Text="Account Dock 2.1 · Google 账号中心";Font=new Font("Microsoft YaHei UI",10);
   StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
   DoubleBuffered=true;ClientSize=new Size(1020,665);BackColor=Color.FromArgb(244,247,252);
   var side=new Panel{BackColor=ink};Put(this,side,0,0,180,665);
   Txt(side,"Account Dock",18,20,158,38,14,Color.White,true);
-  Txt(side,"个人账号中心    2.0",21,57,156,24,9,Color.LightSteelBlue);
+  Txt(side,"个人账号中心    2.1",21,57,156,24,9,Color.LightSteelBlue);
   Put(side,stats,21,85,150,30);stats.ForeColor=Color.LightSteelBlue;
   for(int i=0;i<3;i++){int n=i;var t=B(side,"",12,139+i*54,156,46,true,()=>{mode=n;ResetFilters();});tabs[i]=t;t.TextAlign=ContentAlignment.MiddleLeft;}
   B(side,"导出关联 CSV",12,394,156,38,false,()=>ExportSites(visibleAccounts));
   B(side,"扩展安装说明",12,439,156,38,false,()=>Process.Start("notepad.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"说明.txt")+"\""));
   B(side,"打开扩展目录",12,529,156,38,false,()=>Process.Start("explorer.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Extension")+"\""));
-  Txt(side,"本机加密存储",23,584,150,28,10,Color.White,true);
-  Txt(side,"由 Chrome 管理登录",23,613,155,28,9,Color.LightSteelBlue);
+  B(side,"浏览器设置",12,574,156,38,false,BrowserSettings);
+  B(side,"修改主密码",12,619,156,38,false,()=>Transfer("--change-password"));
   Put(this,title,208,24,345,44);title.Font=new Font(Font.FontFamily,17,FontStyle.Bold);title.ForeColor=ink;
   Button layout=null;layout=B(this,"列表视图",746,24,104,40,false,()=>{compact=!compact;layout.Text=compact?"卡片视图":"列表视图";Render();});
   B(this,"＋ 添加账号",862,24,118,40,true,()=>Edit(null));
@@ -210,7 +203,7 @@ partial class Lite:Form {
     root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
     legacy=Path.Combine(root,"none");using(var l=new Lite()){
      var id=Guid.NewGuid();
-     var a=XElement.Parse("<account name='测试' group='个人' note='备注' hidden='false'/>");
+     var a=XElement.Parse("<account name='测试工作室' email='studio@example.com' group='开发' note='项目协作' hidden='false'/>");
      a.SetAttributeValue("id",id);a.SetAttributeValue("tags","工作,开发");a.SetAttributeValue("state","需要验证");
      a.Add(new XElement("plan",new XAttribute("service","Demo"),new XAttribute("due",DateTime.Today.AddDays(7).ToString("yyyy-MM-dd"))));
      l.Commit(a);l.RefreshGroups();l.tags.SelectedIndex=1;l.state.SelectedIndex=7;
@@ -219,11 +212,12 @@ partial class Lite:Form {
       l.Commit(new XElement("account",new XAttribute("id",Guid.NewGuid()),new XAttribute("name","个人账号"),new XAttribute("email","personal@example.com"),new XAttribute("group","个人"),new XAttribute("state","正常"),new XAttribute("tags","日常, 视频"),new XAttribute("checks","111110"),new XAttribute("hidden",false),new XAttribute("fav",true)));
       l.dark=true;l.ApplyTheme();l.RefreshGroups();
       l.StartPosition=FormStartPosition.Manual;l.Location=new Point(-5000,-5000);l.ShowInTaskbar=false;l.Show();Application.DoEvents();using(var img=new Bitmap(l.Width,l.Height)){l.DrawToBitmap(img,new Rectangle(0,0,l.Width,l.Height));img.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"preview.png"));}l.Close();File.Delete(file);File.Delete(file+".bak");Directory.Delete(root);return 0;}l.dark=true;l.ApplyTheme();l.Render();
-     l.RefreshGroups();l.compact=true;l.search.Text="测试";l.Render();if(l.area.Controls.Count!=1)return 6;var cmd=Browser(id,1);
-     if(cmd.Arguments==Browser(Guid.NewGuid(),1).Arguments)return 2;
+     l.RefreshGroups();l.compact=true;l.search.Text="测试";l.Render();if(l.area.Controls.Count!=1)return 6;var cmd=LaunchCommand("chrome.exe",id,1);
+     if(LaunchCommand("msedge.exe",id,1).Arguments==cmd.Arguments||LaunchCommand("brave.exe",id,1).Arguments==cmd.Arguments)return 17;
+     if(cmd.Arguments==LaunchCommand("chrome.exe",Guid.NewGuid(),1).Arguments)return 2;
      a=new XElement(a);a.SetAttributeValue("name","改名");a.SetAttributeValue("hidden",true);l.Commit(a);
      var b=Read().Elements().Single();
-     if((string)b.Attribute("name")!="改名"||!(bool)b.Attribute("hidden")||Browser((Guid)b.Attribute("id"),1).Arguments!=cmd.Arguments)return 3;
+     if((string)b.Attribute("name")!="改名"||!(bool)b.Attribute("hidden")||LaunchCommand("chrome.exe",(Guid)b.Attribute("id"),1).Arguments!=cmd.Arguments)return 3;
      b.SetAttributeValue("hidden",false);l.Commit(b);
      if((bool)Read().Elements().Single().Attribute("hidden"))return 4;
     }

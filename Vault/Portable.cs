@@ -49,6 +49,10 @@ sealed partial class Vault {
   if(bundle.Secrets.Count>0&&pw.Trim().Length<6)throw new ApplicationException("恢复验证器记录需要至少 6 个字符的本机主密码。");
   string next=dir+".staging-"+Guid.NewGuid().ToString("N"),old=dir+".old-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
   Directory.CreateDirectory(next);
+  foreach(var setting in new[]{"theme.txt","browser.txt"}){
+   var path=Path.Combine(dir,setting);
+   if(File.Exists(path))File.Copy(path,Path.Combine(next,setting));
+  }
   File.WriteAllBytes(Path.Combine(next,"accounts.dat"),ProtectedData.Protect(Encoding.UTF8.GetBytes(bundle.Xml),null,DataProtectionScope.CurrentUser));
   if(bundle.Secrets.Count>0||File.Exists(Path.Combine(dir,"master.dat")))File.WriteAllBytes(Path.Combine(next,"master.dat"),Pack(Marker,pw,Guid.Empty));
   foreach(var pair in bundle.Secrets)File.WriteAllBytes(Path.Combine(next,pair.Key.ToString("N")+".vault"),Pack(pair.Value,pw,pair.Key));
@@ -72,7 +76,7 @@ sealed partial class Vault {
   using var form=new Form{Text=restore?"恢复加密备份":"创建加密备份",ClientSize=new Size(540,375),Font=new Font("Microsoft YaHei UI",10),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false};
   void Add(Control c,int x,int y,int w,int h){c.SetBounds(x,y,w,h);form.Controls.Add(c);}
   bool current=File.Exists(Path.Combine(dir,"master.dat"));
-  Add(new Label{Text=restore?"恢复会替换本机清单和验证器记录，原数据保留为加密副本。若是新电脑，请设置新的本机主密码（至少 6 位）。":"包含全部账号、订阅、网站、辅助邮箱和 2FA 密钥，不包含 Chrome 登录状态。请设置独立备份密码（至少 12 位），遗失无法恢复。"},22,20,495,75);
+  Add(new Label{Text=restore?"恢复会替换本机清单和验证器记录，原数据保留为加密副本。若是新电脑，请设置新的本机主密码（至少 6 位）。":"包含全部账号、订阅、网站、辅助邮箱和 2FA 密钥，不包含浏览器 登录状态。请设置独立备份密码（至少 12 位），遗失无法恢复。"},22,20,495,75);
   TextBox Field(string label,int y){Add(new Label{Text=label},22,y+3,168,32);var t=new TextBox{UseSystemPasswordChar=true};Add(t,196,y,315,30);return t;}
   var master=Field(current?"当前本机主密码":restore?"新本机主密码":"未设置本机主密码",100);
   master.Enabled=current||restore;
@@ -121,6 +125,11 @@ sealed partial class Vault {
   try{OpenBundle(sealedData,pw);throw new InvalidDataException();}catch(CryptographicException){}
   Restore(dir,loaded,pw+"new");
   if(Gather(dir,pw+"new").Secrets[id]!=e)throw new InvalidDataException();
+  var backup=Path.Combine(dir,id.ToString("N")+".vault.bak");
+  File.Copy(backup[..^4],backup);File.WriteAllText(Path.Combine(dir,"theme.txt"),"dark");
+  try{Rekey(dir,"wrong",pw);throw new InvalidDataException();}catch(CryptographicException){}
+  if(Rekey(dir,pw+"new",pw)!=""||Gather(dir,pw).Secrets[id]!=e||Unpack(File.ReadAllBytes(backup),pw,id)!=e||File.ReadAllText(Path.Combine(dir,"theme.txt"))!="dark")throw new InvalidDataException();
+  try{CheckMaster(dir,pw+"new");throw new InvalidDataException();}catch(CryptographicException){}
   foreach(var path in Directory.GetFiles(dir))File.Delete(path);
   Directory.Delete(dir);
  }

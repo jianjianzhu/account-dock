@@ -4,7 +4,7 @@ using System.Linq;
 using System.Diagnostics;
 using System.Xml.Linq;
 using System.Text;
-using System.Web.Script.Serialization;
+using System.Text.Json;
 using System.Runtime.InteropServices;
 partial class Lite {
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -35,16 +35,16 @@ partial class Lite {
 class Bridge{
  public static int Main(string[] args){
   if(args.Length==0||args[0]!="chrome-extension://jmpbndkfeomeppgnaaibiblkeponmfek/")return 2;
-  var json=new JavaScriptSerializer();object response;
+  object response;
   try{
    using(var r=new BinaryReader(Console.OpenStandardInput())){
     int size=r.ReadInt32();if(size<1||size>2048)return 3;
     var buf=r.ReadBytes(size);if(buf.Length!=size)return 4;
-    response=Lite.Dispatch(json.Deserialize<Lite.Input>(Encoding.UTF8.GetString(buf)));
+    response=Lite.Dispatch(JsonSerializer.Deserialize<Lite.Input>(buf));
    }
   }catch{response=new{ok=false};}
   using(var output=new BinaryWriter(Console.OpenStandardOutput())){
-   var b=Encoding.UTF8.GetBytes(json.Serialize(response));output.Write(b.Length);output.Write(b);
+   var b=JsonSerializer.SerializeToUtf8Bytes(response);output.Write(b.Length);output.Write(b);
   }
   return 0;
  }

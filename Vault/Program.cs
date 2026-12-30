@@ -66,6 +66,7 @@ sealed partial class Vault:Form {
  void Tick(){
   CheckClip();if(!unlocked)return;
   if(Environment.TickCount64>=expires){Close();return;}
+  if(shield!=null){warning.Text="草稿仅在内存中保留，"+((expires-Environment.TickCount64+999)/1000)+" 秒后关闭。"+(warning.Text.Contains("错误")?" 主密码错误。":"");return;}
   if(showing&&DateTime.UtcNow>=hideAt)Mask();
   var now=DateTimeOffset.UtcNow;
   int left=30-(int)(now.ToUnixTimeSeconds()%30);
@@ -124,7 +125,7 @@ sealed partial class Vault:Form {
   reveal=Btn("显示 10 秒",24,346,138,()=>{if(showing){Mask();return;}hideAt=DateTime.UtcNow.AddSeconds(10);seed.UseSystemPasswordChar=recovery.UseSystemPasswordChar=false;showing=true;reveal.Text="立即隐藏";});
   Btn("锁定并关闭",178,346,140,Close);
   Btn("保存到本机",338,346,186,SaveEntry,true);
-  TextAt("离开窗口或 3 分钟后自动锁定。未保存的修改会丢失。",24,429,510,35);
+  TextAt("切出即锁定，解锁起 3 分钟后关闭并丢弃未保存内容。",24,429,510,35);
   unlocked=true;expires=Environment.TickCount64+180000;Tick();timer.Start();
   seed.Focus();
  }
@@ -143,7 +144,7 @@ sealed partial class Vault:Form {
   AcceptButton=Btn(fresh?"创建并解锁":"解锁",338,346,186,()=>Unlock(fresh),true);
   Put(error,24,389,510,39);error.ForeColor=Color.Firebrick;
   timer.Tick+=delegate{Tick();};
-  Deactivate+=delegate{if(unlocked&&!IsDisposed){Mask();code.Text="";Close();}};
+  Deactivate+=delegate{if(shield!=null)resume.Clear();else SuspendDraft();};
   FormClosed+=delegate{unlocked=false;timer.Dispose();password.Clear();repeat.Clear();seed.Clear();recovery.Clear();code.Text="";};
  }
  static int Test(){
@@ -168,6 +169,11 @@ sealed partial class Vault:Form {
    using(var read=new Vault(g,"Test",dir)){
     read.password.Text=pw;read.Unlock(false);
     if(!read.unlocked||read.seed.Text!=v||read.recovery.Text!=e.Recovery)return 9;
+    read.recovery.Text="draft@example.invalid";read.SuspendDraft();read.Tick();
+    if(read.code.Text!=""||read.seed.Enabled)return 15;
+    read.resume.Text="bad";read.ResumeDraft();if(read.shield==null)return 16;
+    read.resume.Text=pw;read.ResumeDraft();
+    if(read.shield!=null||!read.seed.Enabled||read.recovery.Text!="draft@example.invalid")return 17;
    }
    var other=Guid.NewGuid();
    using(var second=new Vault(other,"Second",dir)){
@@ -192,6 +198,7 @@ sealed partial class Vault:Form {
    if(args.Length==1&&args[0]=="--test")return Test();
    using var guard=new Mutex(true,"Local\\AccountDock_Vault_Transfer",out bool available);
    if(!available){MessageBox.Show("请先关闭其他验证器或备份窗口。");return 1;}
+   if(args.Length==1&&args[0]=="--change-password")return ChangePassword();
    if(args.Length==1&&(args[0]=="--backup"||args[0]=="--restore"))return Transfer(args[0]=="--restore");
    if(args.Length!=1||!Guid.TryParseExact(args[0],"N",out var id))return 1;
    using var mutex=new Mutex(true,"Local\\AccountDockVault_"+id.ToString("N"),out bool first);

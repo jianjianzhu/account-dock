@@ -18,3 +18,15 @@
 !/Extension/icon*.png
 !/Dashboard.cs
 !/Vault/Portable.cs
+!/LICENSE
+!/AccountDock.csproj
+!/Directory.Build.props
+!/Native/
+!/Native/Bridge.csproj
+!/BrowserSettings.cs
+!/Vault/Password.cs
+!/Vault/Session.cs
+!/Deploy.ps1
+!/Test-Upgrade.ps1
+!/docs/
+!/docs/dashboard.png

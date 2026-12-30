@@ -1,4 +1,19 @@
-# Account Dock 2.0 · Google 账号中心
+# Account Dock 2.1 · Google 账号中心
+
+Windows x64 桌面工具，按账号隔离浏览器配置，集中管理网站关联、订阅、2FA 和辅助邮箱。
+
+[下载 Windows x64 预编译包](https://github.com/jianjianzhu/account-dock/releases/latest/download/AccountDock-2.1.0-win-x64.zip) · [版本说明](https://github.com/jianjianzhu/account-dock/releases) · [MIT 许可证](LICENSE)
+
+![使用模拟账号的主窗口](docs/dashboard.png)
+
+## 安装或升级
+
+需要 Windows x64、PowerShell 和 [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0)。下载 Release 中的 ZIP，解压到安装目录以外的空文件夹，在该文件夹打开 PowerShell。预编译程序未签名，请核对 Release 的 SHA-256。
+
+- 首次安装运行 `.\build.ps1 -Install`。
+- 已有安装请先导出加密备份，关闭主窗口、验证器及扩展弹窗，再运行 `.\build.ps1 -Upgrade`。脚本按文件清单替换程序，保留 Data、原有浏览器配置和其他文件。遇到文件占用时会尝试回滚。完成后在扩展管理页重新加载扩展。
+- 启动 `%LOCALAPPDATA%\Programs\AccountDock\AccountDock.exe`。默认按 Chrome、Edge、Brave 的顺序检测。点击「浏览器设置」选择本机可信的 chrome.exe、msedge.exe 或 brave.exe，可恢复自动检测。不同浏览器各用独立的账号目录，首次切换需要重新登录。
+- 浏览器扩展可选。脚本为当前用户注册本机通信主机。打开 `chrome://extensions/`、`edge://extensions/` 或 `brave://extensions/`，开启开发者模式，加载 `%LOCALAPPDATA%\Programs\AccountDock\Extension`。扩展打开账号时也遵循桌面端的浏览器设置。
 
 ## 快速使用
 
@@ -10,30 +25,20 @@
 ## 迁移到新电脑
 
 1. 关闭其他验证器窗口，点击「加密备份」。有主密码时先输入主密码，再设置独立的备份密码（至少 12 个字符）。妥善保管 .adbackup 文件和备份密码。
-2. 备份包含已归档和未归档的账号资料、关联网站、标签、订阅、安全清单及已保存的 2FA 和辅助邮箱。使用 AES-256-GCM 与 PBKDF2-SHA256；不复制 Chrome 数据、登录会话或旧的 Windows 本机主密码。
-3. 在新电脑安装后点击「恢复备份」。输入备份密码和新本机主密码；已有主密码则使用当前本机主密码。核对数量再确认。恢复替换整份清单，不合并。原目录保留为同级 Data.old-日期时间。换机后需在 Chrome 重新登录。
+2. 备份包含已归档和未归档的账号资料、关联网站、标签、订阅、安全清单及已保存的 2FA 和辅助邮箱。使用 AES-256-GCM 与 PBKDF2-SHA256；不复制浏览器数据、登录会话或旧的 Windows 本机主密码。
+3. 在新电脑安装后点击「恢复备份」。输入备份密码和新本机主密码；已有主密码则使用当前本机主密码。核对数量再确认。恢复替换整份清单，不合并。原目录保留为同级 Data.old-日期时间。换机后需在浏览器中重新登录。
 
-Windows 本地账号管理器和 Chrome 扩展。通过账号卡片在独立 Chrome 数据目录中打开 Google 账号、Gemini、Google Play、云端硬盘或 YouTube。支持分组、搜索、收藏、备注和归档。
+## 从源码构建
 
-## 编译与安装
-
-需要 Windows x64、.NET Framework 4.8、.NET 10 SDK（含 Windows 桌面运行时）、PowerShell 和 Google Chrome。首次构建从 NuGet 恢复 Otp.NET。在仓库目录运行以下命令，编译并执行离线自测。
-
-```powershell
-.\build.ps1
-```
-
-首次安装运行 `.\build.ps1 -Install`。脚本会编译、自测、复制程序并注册当前用户的 Chrome Native Messaging 主机。检测到已有安装时会停止，避免覆盖配置。
-
-1. 打开 `%LOCALAPPDATA%\Programs\AccountDock\AccountDock.exe`，添加账号，在打开的 Chrome 窗口中登录。每个配置只登录一个账号。
-2. 在常用 Chrome 窗口访问 `chrome://extensions/`，开启开发者模式，点击“加载未打包的扩展程序”。
-3. 选择 `%LOCALAPPDATA%\Programs\AccountDock\Extension`，固定扩展，选择服务并点击账号卡片。
+安装 .NET 10 SDK，在仓库目录运行 `.\build.ps1` 编译桌面端、通信桥和验证器并运行自测。首次构建从 NuGet 按锁文件恢复 Otp.NET。使用 `-Package` 生成 ZIP，或使用上面的安装和升级参数。可用 `.\Test-Upgrade.ps1 -Source '构建输出的 app 绝对路径'` 测试安装、回滚和数据保留，测试不写注册表。
 
 ## 2FA 与辅助邮箱
 
 通过桌面卡片或扩展的「2FA / 辅助」打开独立本机窗口。首次创建所有账号共用的主密码（至少 6 个字符），点击创建即生效。之后打开任一账号只需输入同一个主密码。解锁后，填写自己的 Base32 验证器密钥或辅助邮箱，点击保存。可只保存其中一项。绑定后请勿把配置转给另一个账号。密钥来自设置验证器时的手动设置页面，不能使用 OAuth 刷新令牌。
 
-窗口支持 30 秒、六位、SHA-1 的 TOTP。点击「显示 10 秒」查看密钥和辅助邮箱。切换窗口或三分钟后自动关闭，未保存的输入会丢失。软件不更改 Google 安全设置。请先在 Google 官方页面完成绑定，保留独立恢复方式。
+窗口支持 30 秒、六位、SHA-1 的 TOTP。点击「显示 10 秒」查看密钥和辅助邮箱。切出时立即遮挡并锁定，输入主密码可继续编辑。草稿只保存在内存中，从首次解锁起 3 分钟后窗口关闭，未保存的内容会丢失。软件不更改 Google 安全设置。请先在 Google 官方页面完成绑定，保留独立恢复方式。
+
+点击「修改主密码」，输入原密码并两次输入新密码。程序在临时目录重新加密并逐一校验当前记录及 .vault.bak，再切换目录。已有的导出备份、历史 Data.old 目录仍使用原来的密码，请单独保管。
 
 主密码校验文件为 Data/master.dat，请与记录一同备份。记录在 Data 下的 .vault 文件内，修改前的密文备份为 .vault.bak。使用 Windows 当前用户 DPAPI，附加由口令和随机盐通过 PBKDF2-SHA256 派生的熵及账号 ID。扩展不接收密钥、验证码或辅助邮箱。丢失口令或 Windows 用户资料可能导致无法恢复，归档不会清除密钥。与浏览器同机存放有风险，重要账号可选择独立设备或安全密钥。
 
@@ -51,8 +56,8 @@ Windows 本地账号管理器和 Chrome 扩展。通过账号卡片在独立 Chr
 
 ## 数据与权限
 
-- 名称和邮箱是本地标签，无法验证当前 Google 登录状态。登录过期后请在 Chrome 中重新登录。
+- 名称和邮箱是本地标签，无法验证当前 Google 登录状态。登录过期后请在浏览器中重新登录。
 - 账号清单使用当前 Windows 用户的 DPAPI 加密，保存在安装目录的 Data 子目录中。独立浏览器数据位于 `%LOCALAPPDATA%\GoogleLite\Profiles`。不同配置隔离浏览器会话，无法防止同一 Windows 用户访问。
 - 首次启动如有本机 Gmail Desk 配置，会复制账号标签并沿用对应浏览器目录。归档只隐藏卡片，登录数据仍保留。
 - 扩展仅声明 nativeMessaging 权限。本机组件向扩展提供未归档账号的 ID、名称、邮箱、分组及收藏状态。无需 Gmail API。清单中的 key 是固定扩展 ID 用的公钥。
-- 卸载前备份 Data 和浏览器目录。在 Chrome 移除扩展，关闭管理器，移除注册表项 `HKCU\Software\Google\Chrome\NativeMessagingHosts\local.accountdock.launcher` 和安装目录。请保留其他工具仍在使用的浏览器目录。
+- 卸载前备份 Data 和浏览器目录。在各浏览器移除扩展，关闭管理器，移除注册表项 `HKCU\Software\Google\Chrome\NativeMessagingHosts\local.accountdock.launcher` 及 Microsoft\Edge 和 BraveSoftware\Brave-Browser 下的同名主机项，最后移除安装目录。请保留其他工具仍在使用的浏览器目录。

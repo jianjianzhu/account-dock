@@ -90,8 +90,8 @@ partial class Lite {
   state.SelectedIndex=order.SelectedIndex=0;
   B(this,"重置",936,141,56,32,false,()=>{order.SelectedIndex=0;ResetFilters();});
   tags.SelectedIndexChanged+=delegate{Render();};state.SelectedIndexChanged+=delegate{Render();};order.SelectedIndexChanged+=delegate{Render();};
-  B(side,"加密备份",12,304,156,38,false,()=>Transfer(false));
-  B(side,"恢复备份",12,349,156,38,false,()=>Transfer(true));
+  B(side,"加密备份",12,304,156,38,false,()=>Transfer("--backup"));
+  B(side,"恢复备份",12,349,156,38,false,()=>Transfer("--restore"));
   theme=B(side,"切换深色",12,484,156,38,false,()=>{
    dark=!dark;Directory.CreateDirectory(root);File.WriteAllText(prefs,dark?"dark":"light");ApplyTheme();Render();
   });
@@ -101,13 +101,14 @@ partial class Lite {
   clock.Tick+=delegate{if(day!=DateTime.Today){day=DateTime.Today;Render();}};clock.Start();FormClosed+=delegate{clock.Dispose();};
   ApplyTheme();
  }
- async void Transfer(bool restore){
+ async void Transfer(string command){
+  bool restore=command=="--restore";
   if(!Enabled)return;
   if(!restore&&!File.Exists(file)){MessageBox.Show("请先添加账号。");return;}
   try{
    Enabled=false;
    var app=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Vault","AccountVault.exe");
-   using(var p=Process.Start(new ProcessStartInfo(app,restore?"--restore":"--backup"){UseShellExecute=false})){
+   using(var p=Process.Start(new ProcessStartInfo(app,command){UseShellExecute=false})){
     await System.Threading.Tasks.Task.Run(()=>p.WaitForExit());
    }
    if(restore&&File.Exists(file)){data=Read();mode=0;RefreshGroups();ResetFilters();}
