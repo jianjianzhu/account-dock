@@ -1,0 +1,73 @@
+name: Windows CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Check release tag
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          "VERSION=$version" >> $env:GITHUB_ENV
+          if ($env:GITHUB_REF -clike 'refs/tags/v*') {
+            if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Expected v$version" }
+            "publish=true" >> $env:GITHUB_OUTPUT
+          }
+      - name: Build, self-test and package
+        run: ./build.ps1 -Package
+      - name: Verify ZIP and test installation, upgrade and rollback
+        shell: pwsh
+        run: |
+          $zip = "build/AccountDock-$env:VERSION-win-x64.zip"
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($hash -ne ((Get-Content "$zip.sha256" -Raw) -split '\s+')[0]) { throw 'SHA-256 mismatch' }
+          Expand-Archive $zip -DestinationPath unpacked
+          $manifest = Get-Content unpacked/app/Extension/manifest.json -Raw | ConvertFrom-Json
+          if ($manifest.version -ne $env:VERSION) { throw 'Extension version mismatch' }
+          ./Test-Upgrade.ps1 -Source (Resolve-Path unpacked/app).Path
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            build/AccountDock-*-win-x64.zip
+            build/AccountDock-*-win-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.build.outputs.publish == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+      - name: Publish verified Windows package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          zip="AccountDock-${GITHUB_REF_NAME#v}-win-x64.zip"
+          sha256sum -c "$zip.sha256"
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Account Dock $GITHUB_REF_NAME · Windows x64" \
+            --notes "由 [GitHub Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) 构建并测试。需要 .NET 10 Desktop Runtime x64。程序未签名，请下载 ZIP 和对应的 SHA-256 校验文件。安装及升级说明见 [README]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md)。"

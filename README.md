@@ -1,8 +1,8 @@
-# Account Dock 2.1.1 · Google 账号中心
+# Account Dock · Google 账号中心
 
 Windows x64 桌面工具，按账号隔离浏览器配置，集中管理网站关联、订阅、2FA 和辅助邮箱。
 
-[下载 Windows x64 预编译包](https://github.com/jianjianzhu/account-dock/releases/latest/download/AccountDock-2.1.1-win-x64.zip) · [版本说明](https://github.com/jianjianzhu/account-dock/releases) · [MIT 许可证](LICENSE)
+[下载 Windows x64 预编译包](https://github.com/jianjianzhu/account-dock/releases/latest) · [版本说明](https://github.com/jianjianzhu/account-dock/releases) · [MIT 许可证](LICENSE)
 
 ![使用模拟账号的主窗口](docs/dashboard.png)
 
@@ -30,6 +30,19 @@ Windows x64 桌面工具，按账号隔离浏览器配置，集中管理网站�
 1. 关闭其他验证器窗口，点击「加密备份」。有主密码时先输入主密码，再设置独立的备份密码（至少 12 个字符）。妥善保管 .adbackup 文件和备份密码。
 2. 备份包含已归档和未归档的账号资料、关联网站、标签、订阅、安全清单及已保存的 2FA 和辅助邮箱。使用 AES-256-GCM 与 PBKDF2-SHA256；不复制浏览器数据、登录会话或旧的 Windows 本机主密码。
 3. 在新电脑安装后点击「恢复备份」。输入备份密码和新本机主密码；已有主密码则使用当前本机主密码。核对数量再确认。恢复替换整份清单，不合并。原目录保留为同级 Data.old-日期时间。换机后需在浏览器中重新登录。
+
+## 构建与校验
+
+[![Windows CI](https://github.com/jianjianzhu/account-dock/actions/workflows/windows.yml/badge.svg)](https://github.com/jianjianzhu/account-dock/actions/workflows/windows.yml)
+
+每次推送和拉取请求都会在 Windows 上编译、运行桌面端与验证器自测、打包，并从解压后的 ZIP 测试安装、升级、数据保留和回滚。只有推送与 `Directory.Build.props` 版本匹配的 `v主版本.次版本.补丁号` 标签才发布 Release。构建脚本将版本写到输出目录的扩展清单中。直接加载源码目录时使用仓库内的清单。
+
+请从同一版本的 Assets 下载 ZIP 和同名的 `.zip.sha256` 文件。在下载目录运行以下命令并核对结果。校验值用于检查文件是否一致，程序仍未签名。
+
+```powershell
+$zip = Read-Host '请输入下载的 ZIP 文件名'
+(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
+```
 
 ## 从源码构建
 

@@ -31,3 +31,6 @@
 !/docs/
 !/docs/dashboard.png
 !/Appearance.cs
+!/.github/
+!/.github/workflows/
+!/.github/workflows/windows.yml

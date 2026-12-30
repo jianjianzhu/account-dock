@@ -4,6 +4,8 @@ if ($Install -and $Upgrade) { throw 'Choose -Install or -Upgrade.' }
 $prebuilt = !(Test-Path "$PSScriptRoot\AccountDock.csproj")
 $out = "$PSScriptRoot\app"
 if (!$prebuilt) {
+    $version = ([xml](Get-Content -Raw "$PSScriptRoot\Directory.Build.props")).Project.PropertyGroup.Version
+    if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a numeric major.minor.patch version.' }
     $out = "$PSScriptRoot\build\$([guid]::NewGuid().ToString('N'))\app"
     dotnet restore "$PSScriptRoot\Vault\Vault.csproj" --locked-mode
     if ($LASTEXITCODE) { throw 'Vault restore failed' }
@@ -18,6 +20,9 @@ if (!$prebuilt) {
     foreach ($name in 'manifest.json','popup.html','style.css','popup.js','icon16.png','icon32.png','icon48.png','icon128.png') {
         Copy-Item "$PSScriptRoot\Extension\$name" "$out\Extension"
     }
+    $manifest = Get-Content -Raw -Encoding UTF8 "$out\Extension\manifest.json" | ConvertFrom-Json
+    $manifest.version = $version
+    [IO.File]::WriteAllText("$out\Extension\manifest.json", ($manifest | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
 }
 foreach ($app in 'AccountDock.exe','Vault\AccountVault.exe') {
     $test = Start-Process "$out\$app" -ArgumentList '--test' -WindowStyle Hidden -Wait -PassThru
@@ -32,9 +37,11 @@ if ($Package) {
     Copy-Item "$PSScriptRoot\docs\dashboard.png" "$base\docs"
     $license = Join-Path ((dotnet nuget locals global-packages --list) -replace '^.*?:\s+','') 'otp.net\1.4.1\LICENSE.txt'
     Copy-Item $license "$base\Otp.NET-LICENSE.txt"
-    $zip = "$PSScriptRoot\build\AccountDock-2.1.1-win-x64.zip"
+    $zip = "$PSScriptRoot\build\AccountDock-$version-win-x64.zip"
     Compress-Archive -Path "$base\*" -DestinationPath $zip -Force
-    Get-FileHash $zip
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText("$zip.sha256", "$hash  $([IO.Path]::GetFileName($zip))`n", [Text.Encoding]::ASCII)
+    Write-Output "$hash  $zip"
 }
 if (!$Install -and !$Upgrade) { return }
 . "$PSScriptRoot\Deploy.ps1"
