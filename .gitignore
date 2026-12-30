@@ -1,0 +1,11 @@
+*
+!/.gitignore
+!/README.md
+!/build.ps1
+!/Dock.cs
+!/Bridge.cs
+!/Extension/
+!/Extension/manifest.json
+!/Extension/popup.html
+!/Extension/popup.js
+!/Extension/style.css
