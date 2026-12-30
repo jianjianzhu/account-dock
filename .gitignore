@@ -10,3 +10,11 @@
 !/Extension/popup.js
 !/Extension/style.css
 !/Sites.cs
+!/Vault/
+!/Vault/Vault.csproj
+!/Vault/Program.cs
+!/Vault/packages.lock.json
+!/AccountDock.ico
+!/Extension/icon*.png
+!/Dashboard.cs
+!/Vault/Portable.cs

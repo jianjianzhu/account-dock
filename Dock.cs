@@ -12,7 +12,7 @@ partial class Lite:Form {
  static string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Data");
  static string file {get{return Path.Combine(root,"accounts.dat");}}
  XElement data=new XElement("accounts");
- static string[] urls={"https://myaccount.google.com/","https://play.google.com/","https://gemini.google.com/","https://drive.google.com/","https://www.youtube.com/"};
+ static string[] urls={"https://myaccount.google.com/","https://play.google.com/","https://gemini.google.com/","https://drive.google.com/","https://www.youtube.com/","https://console.cloud.google.com/","https://aistudio.google.com/"};
  static XElement Read(){
   return XElement.Parse(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser)));
  }
@@ -53,6 +53,11 @@ partial class Lite:Form {
   Put(p,b,x,y,w,h);return b;
  }
  static string profiles=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GoogleLite","Profiles");
+ static void OpenVault(XElement a){
+  if(Flag(a,"hidden"))return;
+  var app=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Vault","AccountVault.exe");
+  Process.Start(new ProcessStartInfo(app,((Guid)a.Attribute("id")).ToString("N")){UseShellExecute=true});
+ }
  void Open(XElement a,int n){
   if(Flag(a,"hidden"))return;
   Process.Start(Browser((Guid)a.Attribute("id"),n));
@@ -82,20 +87,24 @@ partial class Lite:Form {
    f.AcceptButton=B(f,fresh?"保存并打开 Google":"保存",305,285,155,40,true,()=>{
     string mail=boxes[0].Text.Trim();
     if((fresh||mail!="")&&!System.Text.RegularExpressions.Regex.IsMatch(mail,@"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$"))throw new Exception("请填写完整的 Google 邮箱地址。");
+    if(!String.Equals(mail,V(a,"email"),StringComparison.OrdinalIgnoreCase)&&File.Exists(Path.Combine(root,((Guid)a.Attribute("id")).ToString("N")+".vault")))throw new Exception("此配置已绑定本地验证器，请另建账号以免混用。");
     if(a.Elements("site").Any()&&!String.Equals(mail,V(a,"email"),StringComparison.OrdinalIgnoreCase))throw new Exception("修改邮箱之前请先移除旧邮箱的网站记录，或另建账号。");
     for(int i=0;i<4;i++)a.SetAttributeValue(keys[i],boxes[i].Text.Trim());
     if(V(a,"name")=="")a.SetAttributeValue("name",mail.Split('@')[0]);
     if(V(a,"name")=="")throw new Exception("请填写显示名称。");
     Commit(a);f.Close();busy=true;search.Clear();groups.SelectedIndex=0;busy=false;
-    if(fresh)mode=0;RefreshGroups();if(fresh)Open(a,0);
+    if(fresh)mode=0;RefreshGroups();if(fresh)ResetFilters();if(fresh)Open(a,0);
    });
-   f.ShowDialog(this);
+   f.BackColor=paper;Style(f);f.ShowDialog(this);
   }
  }
  void RefreshGroups(){
   busy=true;string keep=groups.Text;groups.Items.Clear();groups.Items.Add("全部分组");
   foreach(string g in data.Elements().Select(a=>V(a,"group")).Where(g=>g!="").Distinct().OrderBy(g=>g))groups.Items.Add(g);
-  groups.SelectedIndex=Math.Max(0,groups.Items.IndexOf(keep));busy=false;Render();
+  groups.SelectedIndex=Math.Max(0,groups.Items.IndexOf(keep));
+  string prev=tags.Text;tags.Items.Clear();tags.Items.Add("全部标签");
+  foreach(string t in data.Elements().SelectMany(Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t=>t))tags.Items.Add(t);
+  tags.SelectedIndex=Math.Max(0,tags.Items.IndexOf(prev));busy=false;Render();
  }
  void Render(){
   if(busy)return;
@@ -104,7 +113,11 @@ partial class Lite:Form {
    tabs[i].BackColor=i==mode?blue:ink;
    tabs[i].Text="    "+names[i]+"    "+all.Count(a=>Flag(a,"hidden")==(i==2)&&(i!=1||Flag(a,"fav")));
   }
-  var rows=all.Where(a=>Flag(a,"hidden")==(mode==2)&&(mode!=1||Flag(a,"fav"))&&(groups.SelectedIndex==0||V(a,"group")==groups.Text)&&(Summary(a).IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0||a.Attributes().Where(t=>t.Name!="id"&&t.Name!="hidden"&&t.Name!="fav").Any(t=>t.Value.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0))).OrderByDescending(a=>Flag(a,"fav")).ThenBy(a=>V(a,"name")).ToArray();
+  Dashboard(all);
+  var rows=all.Where(a=>Matches(a)&&Flag(a,"hidden")==(mode==2)&&(mode!=1||Flag(a,"fav"))&&(groups.SelectedIndex==0||V(a,"group")==groups.Text)&&((Summary(a)+" "+Plans(a)+" "+StateOf(a)).IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0||a.Attributes().Where(t=>t.Name!="id"&&t.Name!="hidden"&&t.Name!="fav").Any(t=>t.Value.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0))).OrderByDescending(a=>Flag(a,"fav")).ThenBy(a=>V(a,"name")).ToArray();
+  if(order.SelectedIndex==1)rows=rows.OrderBy(a=>V(a,"name")).ToArray();
+  if(order.SelectedIndex==2)rows=rows.OrderBy(Nearest).ToArray();
+  if(order.SelectedIndex==3)rows=rows.OrderBy(Score).ToArray();
   visibleAccounts=rows;
   title.Text=names[mode]+"   /   "+rows.Length;
   stats.Text=all.Count(a=>!Flag(a,"hidden"))+" 个在用配置";
@@ -116,29 +129,49 @@ partial class Lite:Form {
   }
   int k=0;
   foreach(var a in rows){
-   var p=new Panel{BackColor=Color.White};int w=compact?770:378;
-   Put(area,p,compact?0:k%2*392,compact?k*96:k/2*192,w,compact?84:178);k++;
+   var p=new Panel{BackColor=paper};int w=compact?770:378;
+   Put(area,p,compact?0:k%2*392,compact?k*134:k/2*226,w,compact?123:215);k++;
    string name=V(a,"name"),mail=V(a,"email"),group=V(a,"group");
    var badge=Txt(p,name.Length==0?"G":System.Globalization.StringInfo.GetNextTextElement(name),14,14,42,42,14,blue,true);
    badge.BackColor=Color.FromArgb(228,238,255);badge.TextAlign=ContentAlignment.MiddleCenter;
    Txt(p,name,66,8,compact?255:236,28,11,ink,true);
-   Txt(p,mail==""?"旧版配置 · 可编辑邮箱标签":mail,66,36,compact?262:296,26,9,muted);
+   var mailLink=Txt(p,mail==""?"旧版配置 · 可编辑邮箱标签":mail,66,36,compact?150:238,26,9,muted);
+   if(mail!=""){if(!compact)B(p,"复制",307,39,54,26,false,()=>{Clipboard.SetText(mail);notice.Text="邮箱已复制";});mailLink.Cursor=Cursors.Hand;mailLink.Click+=delegate{try{Clipboard.SetText(mail);notice.Text="邮箱已复制";}catch{notice.Text="剪贴板正忙，请重试。";}};}
    Txt(p,(group==""?"未分组":group)+"    ·    "+(V(a,"note")==""?"暂无备注":V(a,"note")),compact?330:16,compact?8:62,compact?188:345,27,9,muted);
+   var detail=B(p,"详情",compact?693:288,compact?82:80,compact?63:73,32,false,()=>Details(a));
+   string plan=Plans(a);
+   var statusText=StateOf(a)+" · 安全 "+Score(a)+"/6"+(V(a,"tags")==""?"":" · "+V(a,"tags"));
+   var stateLabel=Txt(p,statusText,compact?15:16,compact?82:85,compact?306:268,24,9,mainText,true);
+   stateLabel.Tag=StateOf(a);
+   var planLabel=Txt(p,plan==""?"暂无订阅":plan,compact?326:16,compact?82:108,compact?360:343,24,9,second);
+   planLabel.Tag=a.Elements("plan").Any(Soon)?"due":"";
    string summary=Summary(a);
-   var link=B(p,summary==""?"＋ 关联网站":"网站 "+a.Elements("site").Count()+" · "+summary,compact?425:16,compact?42:89,compact?99:345,30,false,()=>Sites(a));
+   var link=B(p,summary==""?"＋ 关联网站":"网站 "+a.Elements("site").Count()+" · "+summary,compact?425:16,compact?42:131,compact?99:202,30,false,()=>Sites(a));
    link.AutoEllipsis=true;link.TextAlign=ContentAlignment.MiddleLeft;
    bool hidden=Flag(a,"hidden");
-   if(!hidden)B(p,Flag(a,"fav")?"★":"☆",w-50,compact?3:12,36,32,false,()=>Toggle(a,"fav")).ForeColor=Flag(a,"fav")?Color.DarkOrange:muted;
-   int x=compact?532:16,y=compact?39:123;
+   if(!hidden)B(p,Flag(a,"fav")?"★":"☆",w-50,compact?3:6,36,30,false,()=>Toggle(a,"fav")).ForeColor=Flag(a,"fav")?Color.DarkOrange:muted;
+   int x=compact?532:16,y=compact?39:165;
    B(p,hidden?"恢复":"打开账号",x,y,92,34,true,()=>{if(hidden)Toggle(a,"hidden");else Open(a,0);});
    B(p,"编辑",x+100,y,58,34,false,()=>Edit(a));
    if(!hidden){
+    B(p,compact?"2FA / 辅助":"2FA 与辅助邮箱",compact?221:225,compact?42:131,compact?101:136,30,false,()=>OpenVault(a));
     B(p,"归档",x+166,y,58,34,false,()=>Toggle(a,"hidden"));
     var menu=new ContextMenuStrip();p.Disposed+=delegate{menu.Dispose();};
-    string[] labels={"Google 账号","Google Play","Gemini","云端硬盘","YouTube"};
+    string[] labels={"Google 账号","Google Play","Gemini","云端硬盘","YouTube","Google Cloud","AI Studio"};
     for(int i=0;i<labels.Length;i++){int n=i;menu.Items.Add(labels[i],null,delegate{try{Open(a,n);}catch(Exception e){MessageBox.Show(e.Message);}});}
     Button more=null;more=B(p,"更多 ▾",compact?330:250,compact?42:y,compact?87:110,32,false,()=>menu.Show(more,0,more.Height));
    }
+  }
+  foreach(Control card in area.Controls){
+   if(card is Panel){Style(card);card.BackColor=paper;
+    foreach(Control c in card.Controls){
+     if(c is Label&&c.Top==36)c.ForeColor=dark?Color.LightSkyBlue:blue;
+     if(c is Label&&c.Width==42){c.BackColor=tint;c.ForeColor=dark?Color.LightSkyBlue:blue;}
+     if((string)c.Tag=="正常")c.ForeColor=dark?Color.Aquamarine:Color.SeaGreen;
+     if(new[]{"需要验证","异常","停用","due"}.Contains((string)c.Tag))c.ForeColor=dark?Color.Gold:Color.FromArgb(165,68,0);
+     if(c.Text=="★")c.ForeColor=Color.DarkOrange;
+    }
+   }else card.ForeColor=mainText;
   }
   area.ResumeLayout(true);
  }
@@ -149,25 +182,23 @@ partial class Lite:Form {
    data=new XElement("accounts",data.Elements("account").Select(a=>new XElement("account",a.Attributes().Where(t=>new[]{"id","email","name","note","group","hidden","fav"}.Contains(t.Name.LocalName)))));
    Save(data);
   }
-  Text="Account Dock · Google 账号中心";Font=new Font("Microsoft YaHei UI",10);
+  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); Text="Account Dock 2.0 · Google 账号中心";Font=new Font("Microsoft YaHei UI",10);
   StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
-  ClientSize=new Size(1020,625);BackColor=Color.FromArgb(244,247,252);
-  var side=new Panel{BackColor=ink};Put(this,side,0,0,180,625);
-  Txt(side,"账号中心",20,24,155,42,16,Color.White,true);
-  Put(side,stats,23,74,150,30);stats.ForeColor=Color.LightSteelBlue;
-  for(int i=0;i<3;i++){int n=i;var t=B(side,"",12,139+i*54,156,46,true,()=>{mode=n;busy=true;search.Clear();groups.SelectedIndex=0;busy=false;Render();});tabs[i]=t;t.TextAlign=ContentAlignment.MiddleLeft;}
-  B(side,"导出关联 CSV",12,344,156,40,false,()=>ExportSites(visibleAccounts));
-  B(side,"扩展安装说明",12,405,156,40,false,()=>Process.Start("notepad.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"说明.txt")+"\""));
-  B(side,"打开扩展目录",12,458,156,40,false,()=>Process.Start("explorer.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Extension")+"\""));
-  Txt(side,"本机加密存储",23,529,150,28,10,Color.White,true);
-  Txt(side,"由 Chrome 管理登录",23,561,155,28,9,Color.LightSteelBlue);
+  DoubleBuffered=true;ClientSize=new Size(1020,665);BackColor=Color.FromArgb(244,247,252);
+  var side=new Panel{BackColor=ink};Put(this,side,0,0,180,665);
+  Txt(side,"Account Dock",18,20,158,38,14,Color.White,true);
+  Txt(side,"个人账号中心    2.0",21,57,156,24,9,Color.LightSteelBlue);
+  Put(side,stats,21,85,150,30);stats.ForeColor=Color.LightSteelBlue;
+  for(int i=0;i<3;i++){int n=i;var t=B(side,"",12,139+i*54,156,46,true,()=>{mode=n;ResetFilters();});tabs[i]=t;t.TextAlign=ContentAlignment.MiddleLeft;}
+  B(side,"导出关联 CSV",12,394,156,38,false,()=>ExportSites(visibleAccounts));
+  B(side,"扩展安装说明",12,439,156,38,false,()=>Process.Start("notepad.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"说明.txt")+"\""));
+  B(side,"打开扩展目录",12,529,156,38,false,()=>Process.Start("explorer.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Extension")+"\""));
+  Txt(side,"本机加密存储",23,584,150,28,10,Color.White,true);
+  Txt(side,"由 Chrome 管理登录",23,613,155,28,9,Color.LightSteelBlue);
   Put(this,title,208,24,345,44);title.Font=new Font(Font.FontFamily,17,FontStyle.Bold);title.ForeColor=ink;
   Button layout=null;layout=B(this,"列表视图",746,24,104,40,false,()=>{compact=!compact;layout.Text=compact?"卡片视图":"列表视图";Render();});
   B(this,"＋ 添加账号",862,24,118,40,true,()=>Edit(null));
-  Txt(this,"搜索",209,86,50,30,10,muted);Put(this,search,260,88,384,30);
-  Put(this,groups,659,87,228,31);B(this,"重置",900,85,80,32,false,()=>{search.Clear();groups.SelectedIndex=0;});
-  Put(this,area,208,139,805,408);
-  Txt(this,"可搜索网站反查账号。✓ 表示手动确认，疑似表示邮件线索。导出范围为当前列表，CSV 为明文。",208,563,785,38,10,muted);
+  Put(this,area,208,188,805,430);Tools(side);
   search.TextChanged+=delegate{Render();};groups.SelectedIndexChanged+=delegate{Render();};RefreshGroups();
  }
  static string legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GmailDesk","accounts.dat");
@@ -180,7 +211,14 @@ partial class Lite:Form {
     legacy=Path.Combine(root,"none");using(var l=new Lite()){
      var id=Guid.NewGuid();
      var a=XElement.Parse("<account name='测试' group='个人' note='备注' hidden='false'/>");
-     a.SetAttributeValue("id",id);l.Commit(a);
+     a.SetAttributeValue("id",id);a.SetAttributeValue("tags","工作,开发");a.SetAttributeValue("state","需要验证");
+     a.Add(new XElement("plan",new XAttribute("service","Demo"),new XAttribute("due",DateTime.Today.AddDays(7).ToString("yyyy-MM-dd"))));
+     l.Commit(a);l.RefreshGroups();l.tags.SelectedIndex=1;l.state.SelectedIndex=7;
+     if(l.visibleAccounts.Length!=1||l.metrics[3].Text.EndsWith("0"))return 15;
+     l.state.SelectedIndex=2;if(l.visibleAccounts.Length!=0)return 16;l.ResetFilters();if(args.Contains("--preview")){
+      l.Commit(new XElement("account",new XAttribute("id",Guid.NewGuid()),new XAttribute("name","个人账号"),new XAttribute("email","personal@example.com"),new XAttribute("group","个人"),new XAttribute("state","正常"),new XAttribute("tags","日常, 视频"),new XAttribute("checks","111110"),new XAttribute("hidden",false),new XAttribute("fav",true)));
+      l.dark=true;l.ApplyTheme();l.RefreshGroups();
+      l.StartPosition=FormStartPosition.Manual;l.Location=new Point(-5000,-5000);l.ShowInTaskbar=false;l.Show();Application.DoEvents();using(var img=new Bitmap(l.Width,l.Height)){l.DrawToBitmap(img,new Rectangle(0,0,l.Width,l.Height));img.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"preview.png"));}l.Close();File.Delete(file);File.Delete(file+".bak");Directory.Delete(root);return 0;}l.dark=true;l.ApplyTheme();l.Render();
      l.RefreshGroups();l.compact=true;l.search.Text="测试";l.Render();if(l.area.Controls.Count!=1)return 6;var cmd=Browser(id,1);
      if(cmd.Arguments==Browser(Guid.NewGuid(),1).Arguments)return 2;
      a=new XElement(a);a.SetAttributeValue("name","改名");a.SetAttributeValue("hidden",true);l.Commit(a);

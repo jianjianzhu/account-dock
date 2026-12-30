@@ -167,7 +167,7 @@ partial class Lite {
     }
    });
    B(f,"搜索注册邮件",518,57,214,38,false,()=>browse("https://mail.google.com/mail/u/0/#search/"+Uri.EscapeDataString("subject:{\"welcome to\" \"verify your email\" \"confirm your email\" 欢迎注册 欢迎使用 验证邮箱}")));
-   redraw();f.ShowDialog(this);
+   redraw();f.BackColor=paper;Style(f);f.ShowDialog(this);
   }
  }
  static void SiteTest(){

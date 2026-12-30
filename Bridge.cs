@@ -24,10 +24,11 @@ partial class Lite {
    return new{ok=true};
   }
   var rows=(File.Exists(file)?Read():new XElement("accounts")).Elements("account").Where(a=>!Flag(a,"hidden")).ToArray();
-  if(req.op=="list")return new{ok=true,items=rows.OrderByDescending(a=>Flag(a,"fav")).ThenBy(a=>V(a,"name")).Select(a=>new{id=V(a,"id"),name=V(a,"name"),email=V(a,"email"),group=V(a,"group"),fav=Flag(a,"fav"),sites=Summary(a)}).ToArray()};
-  if(req.op!="open"||req.service<0||req.service>=urls.Length)return new{ok=false};
+  if(req.op=="list")return new{ok=true,items=rows.OrderByDescending(a=>Flag(a,"fav")).ThenBy(a=>V(a,"name")).Select(a=>new{id=V(a,"id"),name=V(a,"name"),email=V(a,"email"),group=V(a,"group"),fav=Flag(a,"fav"),sites=Summary(a),tags=V(a,"tags"),state=StateOf(a),plans=Plans(a),soon=a.Elements("plan").Any(Soon),score=Score(a)}).ToArray()};
+  if((req.op!="open"&&req.op!="vault")||req.service<0||req.service>=urls.Length)return new{ok=false};
   var row=rows.SingleOrDefault(a=>V(a,"id")==req.id);
   if(row==null)return new{ok=false};
+  if(req.op=="vault"){OpenVault(row);return new{ok=true};}
   Process.Start(Browser((Guid)row.Attribute("id"),req.service));return new{ok=true};
  }
 }
